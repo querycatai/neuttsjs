@@ -31,6 +31,12 @@ if(WIN32 AND BUILD_ARCH STREQUAL "arm64")
     set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 endif()
 
+# The old LoongArch cross GCC (loong64 image) lacks the -mlsx/-mlasx flags.
+if(BUILD_ARCH STREQUAL "loong64")
+    set(GGML_LASX OFF CACHE BOOL "" FORCE)
+    set(GGML_LSX OFF CACHE BOOL "" FORCE)
+endif()
+
 # fib-addon passes cross compiler flags without setting CMake's system processor;
 # map BUILD_ARCH so ggml selects the target backend and skips host-native probes.
 if(NOT APPLE AND NOT WIN32)
@@ -63,6 +69,21 @@ if(WIN32 AND BUILD_ARCH STREQUAL "arm64")
 endif()
 
 target_link_libraries(${name} neutts)
+
+# The RISC-V build image's GNU ld 2.34 cannot merge Clang 18's z* extension
+# attributes; strip .riscv.attributes from inputs before linking the addon.
+if(NOT APPLE AND NOT WIN32 AND BUILD_ARCH STREQUAL "riscv64")
+    find_program(NEUTTS_RISCV_OBJCOPY
+        NAMES riscv64-linux-gnu-objcopy llvm-objcopy-18 llvm-objcopy objcopy
+        REQUIRED)
+    add_custom_command(TARGET ${name} PRE_LINK
+        COMMAND ${CMAKE_COMMAND}
+            -DNEUTTS_OBJCOPY=${NEUTTS_RISCV_OBJCOPY}
+            -DNEUTTS_BUILD_DIR=${CMAKE_BINARY_DIR}
+            -DNEUTTS_BIN_DIR=${BT_BIN_DIR}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/strip-riscv-attributes.cmake
+        VERBATIM)
+endif()
 
 if(UNIX AND NOT APPLE)
     target_link_options(${name} PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
