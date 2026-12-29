@@ -1,0 +1,35 @@
+{
+  "name": "neuttsjs",
+  "version": "0.1.0",
+  "description": "NeuTTS Mini 1 native addon for fibjs and Node.js.",
+  "main": "index.js",
+  "types": "types/index.d.ts",
+  "scripts": {
+    "install": "node install.js",
+    "test": "node --test test/index.js",
+    "test:node": "node --test test/index.js",
+    "test:fibjs": "fibjs --test test/index.js",
+    "test:integration": "node --test test/integration.golden.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/querycatai/neuttsjs.git"
+  },
+  "keywords": [
+    "neutts",
+    "tts",
+    "speech",
+    "fibjs",
+    "node-api"
+  ],
+  "author": "lion",
+  "license": "MIT",
+  "homepage": "https://github.com/querycatai/neuttsjs",
+  "binary": {
+    "module_name": "neuttsjs",
+    "module_path": "./addon",
+    "remote_path": "{version}",
+    "package_name": "{module_name}-{platform}-{arch}-release.tar.gz",
+    "host": "https://github.com/querycatai/neuttsjs/releases/download/"
+  }
+}

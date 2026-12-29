@@ -1,0 +1,6 @@
+[submodule "fib-addon"]
+	path = fib-addon
+	url = https://github.com/fibjs/fib-addon.git
+[submodule "neutts"]
+	path = neutts
+	url = https://github.com/neuphonic/neutts.git

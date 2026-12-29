@@ -1,0 +1,7 @@
+/out
+/bin
+/addon
+/temp/*
+/.vscode/launch.json
+node_modules
+*.log

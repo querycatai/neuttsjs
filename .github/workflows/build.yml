@@ -1,0 +1,295 @@
+name: Build/release
+
+on:
+  push:
+    branches:
+      - "master"
+      - "main"
+      - "dev"
+    tags:
+      - "*"
+  pull_request:
+    branches:
+      - "master"
+      - "main"
+      - "dev"
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ startsWith(matrix.arch, 'loong64') }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: x64
+            type: release
+          - os: ubuntu-latest
+            arch: x64
+            type: debug
+          - os: ubuntu-latest
+            arch: ia32
+            type: release
+          - os: ubuntu-latest
+            arch: ia32
+            type: debug
+          - os: ubuntu-latest
+            arch: arm64
+            type: release
+          - os: ubuntu-latest
+            arch: arm64
+            type: debug
+          - os: ubuntu-latest
+            arch: arm
+            type: release
+          - os: ubuntu-latest
+            arch: arm
+            type: debug
+          - os: ubuntu-latest
+            arch: mips64
+            type: release
+          - os: ubuntu-latest
+            arch: mips64
+            type: debug
+          - os: ubuntu-latest
+            arch: ppc64
+            type: release
+          - os: ubuntu-latest
+            arch: ppc64
+            type: debug
+          - os: ubuntu-latest
+            arch: riscv64
+            type: release
+          - os: ubuntu-latest
+            arch: riscv64
+            type: debug
+          - os: ubuntu-latest
+            arch: loong64
+            type: release
+          - os: ubuntu-latest
+            arch: loong64
+            type: debug
+          - os: ubuntu-latest
+            arch: loong64ow
+            type: release
+          - os: ubuntu-latest
+            arch: loong64ow
+            type: debug
+          - os: ubuntu-latest
+            target: alpine
+            arch: x64
+            type: release
+          - os: ubuntu-latest
+            target: alpine
+            arch: ia32
+            type: release
+          - os: ubuntu-latest
+            target: alpine
+            arch: arm64
+            type: release
+          - os: ubuntu-latest
+            target: android
+            arch: x64
+            type: release
+          - os: ubuntu-latest
+            target: android
+            arch: ia32
+            type: release
+          - os: ubuntu-latest
+            target: android
+            arch: arm64
+            type: release
+          - os: ubuntu-latest
+            target: android
+            arch: arm
+            type: release
+          - os: windows-latest
+            arch: x64
+            type: release
+          - os: windows-latest
+            arch: ia32
+            type: release
+          - os: windows-latest
+            arch: arm64
+            type: release
+          - os: macos-latest
+            arch: x64
+            type: release
+          - os: macos-latest
+            arch: x64
+            type: debug
+          - os: macos-latest
+            arch: arm64
+            type: release
+          - os: macos-latest
+            arch: arm64
+            type: debug
+          - os: macos-latest
+            target: iphone
+            arch: arm64
+            type: release
+          - os: macos-latest
+            target: iphone-simulator
+            arch: arm64
+            type: release
+          - os: macos-latest
+            target: iphone-simulator
+            arch: x64
+            type: release
+
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v7
+        with:
+          submodules: "recursive"
+
+      - name: Set up QEMU
+        if: runner.os == 'Linux'
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: all
+
+      - name: Setup the environment
+        shell: bash
+        run: . ./fib-addon/build_tools/scripts/actions-env.sh
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+          BUILD_ARCH: ${{ matrix.arch }}
+          BUILD_TYPE: ${{ matrix.type }}
+
+      - name: Build the project
+        shell: bash
+        run: |
+          set -ev
+          set -o pipefail
+          bash build -j2 ${BUILD_ARCH} ${BUILD_TARGET} ${BUILD_TYPE} 2>&1 | tee build.log
+          if [[ "$BUILD_TAG" != "" && "$BUILD_TYPE" == "release" ]]; then
+            tar -zcf ${BUILD_NAME}-${BUILD_TARGET}-${BUILD_ARCH}-${BUILD_TYPE}.tar.gz addon/${BUILD_NAME}.node
+          fi
+
+      - name: Upload addon artifact
+        if: matrix.type == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuttsjs-${{ matrix.os }}-${{ matrix.target || 'native' }}-${{ matrix.arch }}-${{ matrix.type }}
+          path: addon/neuttsjs.node
+          if-no-files-found: error
+
+      - name: Release the project
+        if: env.BUILD_TAG != '' && matrix.type == 'release'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          file: ${{ env.BUILD_NAME }}-${{ env.BUILD_TARGET }}-${{ env.BUILD_ARCH }}-${{ env.BUILD_TYPE }}.tar.gz
+          tag: ${{ env.BUILD_TAG }}
+          overwrite: true
+
+      - name: Report failure
+        if: failure()
+        shell: bash
+        run: |
+          [ -f build.log ] || exit 0
+          PATTERN='error([ :]| C[0-9]{4})|fatal error|Error [0-9]+$|FAILED|LNK[0-9]{4}|MSB[0-9]{4}|make(\[[0-9]+\])?: \*\*\*'
+          echo "::group::build.log (error lines)"
+          grep -n -E "${PATTERN}" build.log | head -40 || true
+          echo "::endgroup::"
+          { grep -E "${PATTERN}" build.log | head -35 || true; tail -10 build.log; } \
+            | while IFS= read -r line; do
+                [ -n "${line}" ] && echo "::error::${line}"
+              done
+
+  test-linux-x64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v7
+        with:
+          submodules: "recursive"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install build tools
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 cmake ninja-build ccache
+
+      - name: Build addon
+        shell: bash
+        run: |
+          set -ev
+          bash build -j2 x64 release 2>&1 | tee build.log
+
+      - name: Run node:test on Node.js
+        shell: bash
+        run: node --test test/index.js
+
+      - name: Run node:test on fibjs when available
+        shell: bash
+        run: |
+          if command -v fibjs >/dev/null 2>&1; then
+            fibjs --test test/index.js
+          else
+            echo "fibjs runtime is not available in this runner; Node.js tests ran above"
+          fi
+
+  test-node-native:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            arch: arm64
+            target: ""
+          - os: windows-latest
+            arch: x64
+            target: ""
+
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v7
+        with:
+          submodules: "recursive"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup the environment
+        shell: bash
+        run: . ./fib-addon/build_tools/scripts/actions-env.sh
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+          BUILD_ARCH: ${{ matrix.arch }}
+          BUILD_TYPE: release
+
+      - name: Build addon
+        shell: bash
+        run: |
+          set -ev
+          bash build -j2 ${BUILD_ARCH} ${BUILD_TARGET} release 2>&1 | tee build.log
+
+      - name: Run node:test on Node.js
+        shell: bash
+        run: node --test test/index.js
+
+      - name: Report failure
+        if: failure()
+        shell: bash
+        run: |
+          [ -f build.log ] || exit 0
+          PATTERN='error([ :]| C[0-9]{4})|fatal error|Error [0-9]+$|FAILED|LNK[0-9]{4}|MSB[0-9]{4}|make(\[[0-9]+\])?: \*\*\*'
+          echo "::group::build.log (error lines)"
+          grep -n -E "${PATTERN}" build.log | head -40 || true
+          echo "::endgroup::"
+          { grep -E "${PATTERN}" build.log | head -35 || true; tail -10 build.log; } \
+            | while IFS= read -r line; do
+                [ -n "${line}" ] && echo "::error::${line}"
+              done
