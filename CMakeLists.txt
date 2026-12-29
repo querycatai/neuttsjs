@@ -33,9 +33,10 @@ set(NEUTTS_TELEMETRY_DEFAULT -1 CACHE STRING "" FORCE)
 set(NEUTTS_CHINESE ON CACHE BOOL "" FORCE)
 set(NEUTTS_JAPANESE ON CACHE BOOL "" FORCE)
 
-# ggml's Windows ARM64 cross build probes native features with clang-cl, which
-# does not support -mcpu=native; build the generic ARM64 baseline instead.
-if(WIN32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "ARM")
+# ggml's ARM native feature probe emits -mcpu=native, which 32-bit ARM GCC
+# rejects and clang-cl rejects on Windows ARM64. Use the generic baseline on
+# ARM targets instead (the build's own -march flags still apply).
+if(BUILD_ARCH MATCHES "^(arm|arm64)$" OR (WIN32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "ARM"))
     set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 endif()
 
