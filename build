@@ -8,4 +8,13 @@
 
 cd "$(dirname "$0")" || exit 1
 
+# The NeuTTS runtime requires clang-cl on Windows, while fib-addon/scripts/build
+# forces the MSVC toolset (BUILD_WITH_MSVC=1).  Select the ClangCL toolset
+# through the build driver's extra CMake args instead.
+case "$(uname)" in
+MINGW* | MSYS* | CYGWIN*)
+    export BUILD_CMAKE_EXTRA_ARGS="-T ClangCL ${BUILD_CMAKE_EXTRA_ARGS:-}"
+    ;;
+esac
+
 . fib-addon/scripts/build

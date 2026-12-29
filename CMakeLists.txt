@@ -16,23 +16,33 @@ file(GLOB_RECURSE src_list "${PROJECT_SOURCE_DIR}/src/*.c*")
 # upstream runtime targets are configured).
 include(fib-addon/common.cmake)
 
-# Upstream NeuTTS Mini 1 runtime, linked statically into neuttsjs.node.
-set(NEUTTS_SHARED OFF CACHE BOOL "" FORCE)
+# The addon links the runtime statically; don't build the upstream CLI target.
 set(NEUTTS_CLI OFF CACHE BOOL "" FORCE)
 set(NEUTTS_TESTS OFF CACHE BOOL "" FORCE)
 set(NEUTTS_TELEMETRY_DEFAULT -1 CACHE STRING "" FORCE)
 set(NEUTTS_CHINESE ON CACHE BOOL "" FORCE)
 set(NEUTTS_JAPANESE ON CACHE BOOL "" FORCE)
-if(NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET AND APPLE)
-    set(CMAKE_OSX_DEPLOYMENT_TARGET 13.0 CACHE STRING "" FORCE)
+
+# Upstream NeuTTS 2.0.1's IcuNumber.h uses int64_t without including <cstdint>;
+# libstdc++ on Linux does not provide it through <string>. Apply the one-line fix
+# to the submodule in place so the build works without forking upstream.
+set(icunumber_h "${CMAKE_CURRENT_SOURCE_DIR}/neutts/runtime/src/runtime/text/include/normaliser/base/resources/IcuNumber.h")
+if(EXISTS "${icunumber_h}")
+    file(READ "${icunumber_h}" icunumber_h_text)
+    string(FIND "${icunumber_h_text}" "#include <cstdint>" icunumber_has_cstdint)
+    if(icunumber_has_cstdint EQUAL -1)
+        string(REPLACE "#include <string>" "#include <cstdint>\n#include <string>" icunumber_h_text "${icunumber_h_text}")
+        file(WRITE "${icunumber_h}" "${icunumber_h_text}")
+    endif()
 endif()
+
 add_subdirectory(neutts/runtime runtime)
 
 target_link_libraries(${name} neutts)
 
-if(NOT MSVC)
+if(NOT MSVC AND NOT APPLE)
     target_link_options(${name} PRIVATE -Wl,--gc-sections)
-    if(UNIX AND NOT APPLE)
+    if(UNIX)
         target_link_options(${name} PRIVATE -Wl,--exclude-libs,ALL)
     endif()
 endif()
