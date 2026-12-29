@@ -130,7 +130,7 @@ add_subdirectory(neutts/runtime runtime)
 # Windows ARM64's size_t is unsigned long long; open_jtalk's StringBuffer only
 # enables its unsigned-long-long stream operator on non-Windows platforms or
 # VS2010's x64 check, making os_ << size_t ambiguous.
-if(WIN32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "ARM")
+if(WIN32 AND BUILD_ARCH STREQUAL "arm64")
     target_compile_definitions(neutts_openjtalk PRIVATE HAVE_UNSIGNED_LONG_LONG_INT)
 endif()
 
