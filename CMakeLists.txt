@@ -6,6 +6,16 @@ include(fib-addon/build_tools/cmake/config.cmake)
 get_filename_component(name ${CMAKE_CURRENT_SOURCE_DIR} NAME)
 project(${name} LANGUAGES C CXX)
 
+# Upstream's runtime/CMakeLists.txt forces the static MSVC runtime
+# (CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded) for libneutts and its dependencies.
+# The addon links libneutts statically, so it must compile with the same runtime
+# or lld-link fails with:
+#   error: /failifmismatch: mismatch detected for 'RuntimeLibrary'
+# fib-addon also targets the static runtime on Windows (-D_LIB / libcmt).
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
