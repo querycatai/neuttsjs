@@ -14,10 +14,15 @@ on:
       - "main"
       - "dev"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ startsWith(matrix.arch, 'loong64') }}
+    env:
+      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
 
     strategy:
       fail-fast: false
@@ -145,6 +150,17 @@ jobs:
         with:
           submodules: "recursive"
 
+      - name: Validate release tag
+        if: env.RELEASE_TAG != '' && matrix.type == 'release'
+        shell: bash
+        run: |
+          set -e
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [[ "${RELEASE_TAG}" != "${PKG_VERSION}" ]]; then
+            echo "::error::release tag '${RELEASE_TAG}' does not match package.json version '${PKG_VERSION}'"
+            exit 1
+          fi
+
       - name: Set up QEMU
         if: runner.os == 'Linux'
         uses: docker/setup-qemu-action@v4
@@ -165,8 +181,14 @@ jobs:
           set -ev
           set -o pipefail
           bash build -j2 ${BUILD_ARCH} ${BUILD_TARGET} ${BUILD_TYPE} 2>&1 | tee build.log
-          if [[ "$BUILD_TAG" != "" && "$BUILD_TYPE" == "release" ]]; then
-            tar -zcf ${BUILD_NAME}-${BUILD_TARGET}-${BUILD_ARCH}-${BUILD_TYPE}.tar.gz addon/${BUILD_NAME}.node
+          if [[ -n "${RELEASE_TAG}" && "${BUILD_TYPE}" == "release" ]]; then
+            TARBALL="${BUILD_NAME}-${BUILD_TARGET}-${BUILD_ARCH}-${BUILD_TYPE}.tar.gz"
+            COPYFILE_DISABLE=1 tar --format=ustar -zcf "${TARBALL}" "addon/${BUILD_NAME}.node"
+            entries=$(tar -tzf "${TARBALL}")
+            if [[ "${entries}" != "addon/${BUILD_NAME}.node" ]]; then
+              echo "::error::unexpected entries in ${TARBALL}:"; echo "${entries}"
+              exit 1
+            fi
           fi
 
       - name: Upload addon artifact
@@ -178,12 +200,12 @@ jobs:
           if-no-files-found: error
 
       - name: Release the project
-        if: env.BUILD_TAG != '' && matrix.type == 'release'
+        if: env.RELEASE_TAG != '' && matrix.type == 'release'
         uses: svenstaro/upload-release-action@v2
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
           file: ${{ env.BUILD_NAME }}-${{ env.BUILD_TARGET }}-${{ env.BUILD_ARCH }}-${{ env.BUILD_TYPE }}.tar.gz
-          tag: ${{ env.BUILD_TAG }}
+          tag: ${{ env.RELEASE_TAG }}
           overwrite: true
 
       - name: Report failure
@@ -201,7 +223,7 @@ jobs:
               done
 
   test-linux-x64:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out Git repository
         uses: actions/checkout@v7
@@ -228,15 +250,6 @@ jobs:
       - name: Run node:test on Node.js
         shell: bash
         run: node --test test/index.js
-
-      - name: Run node:test on fibjs when available
-        shell: bash
-        run: |
-          if command -v fibjs >/dev/null 2>&1; then
-            fibjs --test test/index.js
-          else
-            echo "fibjs runtime is not available in this runner; Node.js tests ran above"
-          fi
 
   test-node-native:
     runs-on: ${{ matrix.os }}

@@ -85,7 +85,8 @@ describe('model resolution and downloader', () => {
                 backboneRepo: 'neuphonic/neutts-mini-1',
                 cacheDir: dir,
                 hfToken: 'hf_test_token',
-                fetchImpl
+                fetchImpl,
+                verify: false
             };
             const resolved = await modelFiles.resolveModelFiles(options);
             assert.equal(requests.length, 2);
@@ -109,6 +110,7 @@ describe('model resolution and downloader', () => {
             const encoder = await modelFiles.resolveEncoderPath(resolved, {
                 cacheDir: dir,
                 hfToken: 'hf_test_token',
+                verify: false,
                 fetchImpl: async (url) => {
                     encoderFetch.push(url);
                     return response(200, new Uint8Array([5, 6]));
@@ -206,7 +208,7 @@ describe('model resolution and downloader', () => {
         }
     });
 
-    it('resolves cached Hugging Face files for the synchronous constructor', () => {
+    it('resolves cached Hugging Face files for local resolution', () => {
         const dir = helpers.tempDir('neuttsjs-model-cache-');
         try {
             const cacheDir = path.join(dir, 'neuphonic', 'neutts-mini-1', modelFiles.DEFAULT_REVISION);

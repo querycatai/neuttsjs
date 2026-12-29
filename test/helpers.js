@@ -35,11 +35,16 @@ function modelOptions(extra) {
         throw new Error('NEUTTS_TEST_MODEL_DIR does not contain the test model');
     return Object.assign({
         modelDir: modelDir(),
-        language: 'en',
-        seed: 1993,
-        nThreads: 4,
+        defaultLanguage: 'en',
+        threads: 4,
+        compute: 'cpu',
         offline: true
     }, extra || {});
+}
+
+async function openModel(extra) {
+    const { NeuTTSMini } = require('..');
+    return NeuTTSMini.open(modelOptions(extra));
 }
 
 function captureError(fn) {
@@ -73,7 +78,7 @@ function removeDir(dir) {
             }
             fs.rmdirSync(dir);
         }
-    } catch (e) {}
+    } catch (e) { }
 }
 
 function wrapInt24(v) {
@@ -180,14 +185,9 @@ function fixturePath(name) {
 }
 
 module.exports = {
-    MODEL_ENV,
-    BACKBONE_FILE,
-    DECODER_FILE,
-    ENCODER_FILE,
-    modelDir,
     hasModel,
     hasEncoder,
-    modelOptions,
+    openModel,
     captureError,
     tempDir,
     removeDir,

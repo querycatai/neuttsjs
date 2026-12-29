@@ -25,4 +25,11 @@ the pinned upstream repository with their provenance/license notices preserved
 the upstream `samples/` directory for voice-cloning tests and is likewise
 subject to the upstream license.
 
+The model file sizes and sha256 digests in `lib/models.json` describe the
+files of the pinned Hugging Face revision
+`neuphonic/neutts-mini-1@0d00c58515ae2063ef41a9781a64005a0bab6ed0` and are used
+only for integrity verification during download or startup. The runtime exports
+these license terms as `LICENSE_INFO`; `neuttsjs-fetch-models` requires explicit
+acceptance of the NeuTTS Open License v1.1 before downloading weights.
+
 No endorsement by Neuphonic is implied.

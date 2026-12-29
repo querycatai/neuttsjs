@@ -10,8 +10,8 @@ build*
 CMakeLists.txt
 tools/*
 test/*
+plans
 temp
-bin
 out
 neutts
 src

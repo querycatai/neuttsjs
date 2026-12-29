@@ -1,15 +1,33 @@
 {
   "name": "neuttsjs",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "NeuTTS Mini 1 native addon for fibjs and Node.js.",
   "main": "index.js",
   "types": "types/index.d.ts",
+  "bin": {
+    "neuttsjs-fetch-models": "scripts/neuttsjs-fetch-models.js"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "types",
+    "data",
+    "voices",
+    "licenses",
+    "scripts/neuttsjs-fetch-models.js",
+    "examples/worker.js",
+    "install.js",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md",
+    "LICENSE"
+  ],
   "scripts": {
     "install": "node install.js",
     "test": "node --test test/index.js",
     "test:node": "node --test test/index.js",
     "test:fibjs": "fibjs --test test/index.js",
-    "test:integration": "node --test test/integration.golden.test.js"
+    "test:integration": "node --test test/integration.golden.test.js",
+    "fetch-models": "node scripts/neuttsjs-fetch-models.js"
   },
   "repository": {
     "type": "git",

@@ -226,8 +226,12 @@ const untar = (function () {
         // While we don't encounter an empty block, keep making TarLocalFiles.
         while (bstream.peekNumber(4) != 0) {
             var oneLocalFile = new TarLocalFile(bstream);
-            if (oneLocalFile && oneLocalFile.typeflag != 5)
-                localFiles.push(oneLocalFile);
+            if (oneLocalFile && oneLocalFile.isValid) {
+                var slash = oneLocalFile.name.lastIndexOf('/');
+                var base = slash >= 0 ? oneLocalFile.name.slice(slash + 1) : oneLocalFile.name;
+                if (base.indexOf('._') !== 0)
+                    localFiles.push(oneLocalFile);
+            }
         }
         return localFiles;
     }

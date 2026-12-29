@@ -1,0 +1,66 @@
+{
+    "repo": "neuphonic/neutts-mini-1",
+    "revision": "0d00c58515ae2063ef41a9781a64005a0bab6ed0",
+    "license": "NeuTTS-Open-License-1.1",
+    "groups": {
+        "backbone": [
+            {
+                "path": "neutts-backbone-q8_0.gguf",
+                "size": 54083840,
+                "sha256": "03385d49ed39ff33cb560cb996b4d687c2bd504d9f9cc4bc1e829ee6deb7c119"
+            }
+        ],
+        "decoder": [
+            {
+                "path": "neutts-decoder-q8_0.gguf",
+                "size": 24452704,
+                "sha256": "3d08dd4dc9ba827b15aa14dc6e3f84bf5fee78d72f4e70ceb204090025bdc72d"
+            }
+        ],
+        "encoder": [
+            {
+                "path": "neutts-voice-encoder-q8_0.gguf",
+                "size": 49207712,
+                "sha256": "716fae94ff76eabd4dca162e6b07f37f4c8b020478bf67ee84dc0b7f9a7a4f08"
+            }
+        ],
+        "japanese": [
+            {
+                "path": "japanese/COPYING",
+                "size": 5865
+            },
+            {
+                "path": "japanese/char.bin",
+                "size": 262496
+            },
+            {
+                "path": "japanese/left-id.def",
+                "size": 77672
+            },
+            {
+                "path": "japanese/matrix.bin",
+                "size": 3792262
+            },
+            {
+                "path": "japanese/pos-id.def",
+                "size": 1923
+            },
+            {
+                "path": "japanese/rewrite.def",
+                "size": 7457
+            },
+            {
+                "path": "japanese/right-id.def",
+                "size": 77672
+            },
+            {
+                "path": "japanese/sys.dic",
+                "size": 103073776
+            },
+            {
+                "path": "japanese/unk.dic",
+                "size": 5690
+            }
+        ]
+    }
+}

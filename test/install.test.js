@@ -8,9 +8,9 @@ function writeAscii(view, offset, text, length) {
         view.setUint8(offset + i, i < text.length ? text.charCodeAt(i) : 0);
 }
 
-function makeTar(filename, content, mode) {
+function tarEntry(filename, content, mode, typeflag) {
     const data = typeof content === 'string' ? Buffer.from(content) : Buffer.from(content);
-    const blocks = new Uint8Array(512 + Math.ceil(data.length / 512) * 512 + 1024);
+    const blocks = new Uint8Array(512 + Math.ceil(data.length / 512) * 512);
     const view = new DataView(blocks.buffer);
     writeAscii(view, 0, filename, 100);
     writeAscii(view, 100, mode || '0000755', 8);
@@ -19,7 +19,7 @@ function makeTar(filename, content, mode) {
     writeAscii(view, 124, data.length.toString(8).padStart(11, '0') + '\0', 12);
     writeAscii(view, 136, '00000000000', 12);
     writeAscii(view, 148, '        ', 8);
-    view.setUint8(156, '0'.charCodeAt(0));
+    view.setUint8(156, (typeflag || '0').charCodeAt(0));
     writeAscii(view, 257, 'ustar\0', 6);
     writeAscii(view, 263, '00', 2);
     let sum = 0;
@@ -27,7 +27,26 @@ function makeTar(filename, content, mode) {
         sum += blocks[i];
     writeAscii(view, 148, sum.toString(8).padStart(6, '0') + '\0 ', 8);
     blocks.set(data, 512);
-    return blocks.buffer;
+    return blocks;
+}
+
+function makeTarArchive(entries) {
+    const parts = entries.map((entry) =>
+        tarEntry(entry.filename, entry.content, entry.mode, entry.typeflag));
+    let total = 1024;
+    for (const part of parts)
+        total += part.length;
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const part of parts) {
+        out.set(part, offset);
+        offset += part.length;
+    }
+    return out.buffer;
+}
+
+function makeTar(filename, content, mode) {
+    return makeTarArchive([{ filename, content, mode }]);
 }
 
 describe('installer', () => {
@@ -75,5 +94,17 @@ describe('installer', () => {
         assert.equal(files[0].mode, '0000755');
         assert.equal(Buffer.from(files[0].fileData).toString(), 'addon-bytes');
         assert.deepStrictEqual(installer.untar(new ArrayBuffer(1024)), []);
+    });
+
+    it('ignores PAX headers and AppleDouble entries', () => {
+        const buffer = makeTarArchive([
+            { filename: 'addon/PaxHeader/neuttsjs.node', content: '30', typeflag: 'x' },
+            { filename: 'addon/._neuttsjs.node', content: 'resource-fork' },
+            { filename: 'addon/neuttsjs.node', content: 'addon-bytes', mode: '0000755' }
+        ]);
+        const files = installer.untar(buffer);
+        assert.equal(files.length, 1);
+        assert.equal(files[0].filename, 'addon/neuttsjs.node');
+        assert.equal(Buffer.from(files[0].fileData).toString(), 'addon-bytes');
     });
 });
