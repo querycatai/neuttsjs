@@ -97,9 +97,11 @@ describe('model resolution and downloader', () => {
             assert.ok(helpers.isFile(resolved.decoderPath));
             assert.ok(!fs.existsSync(resolved.backbonePath + '.part'));
 
-            const again = await modelFiles.resolveModelFiles(Object.assign({}, options, { fetchImpl: async () => {
-                throw new Error('should not fetch cached file');
-            } }));
+            const again = await modelFiles.resolveModelFiles(Object.assign({}, options, {
+                fetchImpl: async () => {
+                    throw new Error('should not fetch cached file');
+                }
+            }));
             assert.equal(again.backbonePath, resolved.backbonePath);
             assert.equal(again.decoderPath, resolved.decoderPath);
 
@@ -113,7 +115,7 @@ describe('model resolution and downloader', () => {
                 }
             });
             assert.equal(encoderFetch.length, 1);
-            assert.ok(encoder.endsWith('/' + modelFiles.ENCODER_FILE));
+            assert.equal(path.basename(encoder), modelFiles.ENCODER_FILE);
             assert.ok(helpers.isFile(encoder));
         } finally {
             helpers.removeDir(dir);

@@ -46,6 +46,56 @@ if(EXISTS "${icunumber_h}")
     endif()
 endif()
 
+# Cross targets (iOS, Android, Windows ARM64) cannot execute the target-built
+# icupkg that trims ICU's data at build time. Use the trimmed ICU 78.3 data
+# checked in under tools/icu instead, patching upstream's ICU CMakeLists to skip
+# building/running icupkg when it is present.
+set(icu_cmake "${CMAKE_CURRENT_SOURCE_DIR}/neutts/runtime/cmake/icu/CMakeLists.txt")
+set(icu_prebuilt "${CMAKE_CURRENT_SOURCE_DIR}/tools/icu/icudt78l.dat")
+if(EXISTS "${icu_prebuilt}" AND EXISTS "${icu_cmake}")
+    file(READ "${icu_cmake}" icu_cmake_text)
+    string(FIND "${icu_cmake_text}" "NEUTTS_PREBUILT_ICU_DATA" icu_cmake_patched)
+    if(icu_cmake_patched EQUAL -1)
+        set(neutts_icu_old [=[set(NEUTTS_ICU_DATA ${CMAKE_CURRENT_BINARY_DIR}/icudt78l.dat)
+set(items ${CMAKE_CURRENT_BINARY_DIR}/items)
+file(MAKE_DIRECTORY ${items})
+add_custom_command(OUTPUT ${NEUTTS_ICU_DATA}
+    COMMAND neutts_icupkg -x ${CMAKE_CURRENT_SOURCE_DIR}/data.lst -d ${items} ${src}/data/in/icudt78l.dat
+    COMMAND neutts_icupkg -tl -a ${CMAKE_CURRENT_SOURCE_DIR}/data.lst -s ${items} new ${NEUTTS_ICU_DATA}
+    DEPENDS neutts_icupkg data.lst VERBATIM)
+add_custom_target(neutts_icu_dat DEPENDS ${NEUTTS_ICU_DATA})]=])
+        set(neutts_icu_new [=[# NEUTTS_PREBUILT_ICU_DATA: patched by neuttsjs, see the top-level CMakeLists.txt.
+if(EXISTS "${CMAKE_SOURCE_DIR}/tools/icu/icudt78l.dat")
+    set(NEUTTS_ICU_DATA "${CMAKE_SOURCE_DIR}/tools/icu/icudt78l.dat")
+    add_custom_target(neutts_icu_dat)
+else()
+    set(NEUTTS_ICU_DATA ${CMAKE_CURRENT_BINARY_DIR}/icudt78l.dat)
+    set(items ${CMAKE_CURRENT_BINARY_DIR}/items)
+    file(MAKE_DIRECTORY ${items})
+    add_custom_command(OUTPUT ${NEUTTS_ICU_DATA}
+        COMMAND neutts_icupkg -x ${CMAKE_CURRENT_SOURCE_DIR}/data.lst -d ${items} ${src}/data/in/icudt78l.dat
+        COMMAND neutts_icupkg -tl -a ${CMAKE_CURRENT_SOURCE_DIR}/data.lst -s ${items} new ${NEUTTS_ICU_DATA}
+        DEPENDS neutts_icupkg data.lst VERBATIM)
+    add_custom_target(neutts_icu_dat DEPENDS ${NEUTTS_ICU_DATA})
+endif()]=])
+        string(REPLACE "${neutts_icu_old}" "${neutts_icu_new}" icu_cmake_text "${icu_cmake_text}")
+        file(WRITE "${icu_cmake}" "${icu_cmake_text}")
+    endif()
+endif()
+
+# ggml uses the 64-bit-only _pdep_u64 intrinsic whenever BMI2 is enabled, which
+# fails on 32-bit x86 targets where -march=native can still define __BMI2__.
+# Restrict those paths to 64-bit x86; the existing fallback code handles 32-bit.
+set(ggml_x86_quants "${CMAKE_CURRENT_SOURCE_DIR}/neutts/runtime/third_party/ggml/src/ggml-cpu/arch/x86/quants.c")
+if(EXISTS "${ggml_x86_quants}")
+    file(READ "${ggml_x86_quants}" ggml_x86_quants_text)
+    string(FIND "${ggml_x86_quants_text}" "defined(__BMI2__) && (defined(__x86_64__) || defined(_M_X64))" ggml_bmi2_patched)
+    if(ggml_bmi2_patched EQUAL -1)
+        string(REPLACE "#ifdef __BMI2__" "#if defined(__BMI2__) && (defined(__x86_64__) || defined(_M_X64))" ggml_x86_quants_text "${ggml_x86_quants_text}")
+        file(WRITE "${ggml_x86_quants}" "${ggml_x86_quants_text}")
+    endif()
+endif()
+
 add_subdirectory(neutts/runtime runtime)
 
 target_link_libraries(${name} neutts)
