@@ -74,3 +74,27 @@ neutts_patch_file(
     "defined(__BMI2__) && (defined(__x86_64__) || defined(_M_X64))"
     "#ifdef __BMI2__"
     "#if defined(__BMI2__) && (defined(__x86_64__) || defined(_M_X64))")
+
+# LLVM's RISC-V assembler requires explicit tail/mask policies on vsetvli.
+set(riscv_quants "${root}/neutts/runtime/third_party/ggml/src/ggml-cpu/arch/riscv/quants.c")
+if(EXISTS "${riscv_quants}")
+    file(READ "${riscv_quants}" riscv_quants_text)
+    set(riscv_quants_before "${riscv_quants_text}")
+    string(REGEX REPLACE
+        [=[("vseti?vli zero, [^,"]+, e[0-9]+, m[0-9]+)([^,])]=]
+        "\\1, ta, ma\\2" riscv_quants_text "${riscv_quants_text}")
+    if(NOT riscv_quants_text STREQUAL riscv_quants_before)
+        file(WRITE "${riscv_quants}" "${riscv_quants_text}")
+    endif()
+endif()
+
+# llamafile's NEON FP16 load intrinsics are not available on ARMv7 NEON.
+set(llamafile_sgemm "${root}/neutts/runtime/third_party/ggml/src/ggml-cpu/llamafile/sgemm.cpp")
+neutts_patch_file("${llamafile_sgemm}"
+    "#if !defined(_MSC_VER) && defined(__ARM_FP) && (__ARM_FP & 2)"
+    "#if !defined(_MSC_VER)"
+    "#if !defined(_MSC_VER) && defined(__ARM_FP) && (__ARM_FP & 2)")
+neutts_patch_file("${llamafile_sgemm}"
+    "#elif defined(__ARM_NEON) && !defined(_MSC_VER) && defined(__ARM_FP)"
+    "#elif defined(__ARM_NEON) && !defined(_MSC_VER)"
+    "#elif defined(__ARM_NEON) && !defined(_MSC_VER) && defined(__ARM_FP) && (__ARM_FP & 2)")
