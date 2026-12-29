@@ -33,6 +33,12 @@ set(NEUTTS_TELEMETRY_DEFAULT -1 CACHE STRING "" FORCE)
 set(NEUTTS_CHINESE ON CACHE BOOL "" FORCE)
 set(NEUTTS_JAPANESE ON CACHE BOOL "" FORCE)
 
+# ggml's Windows ARM64 cross build probes native features with clang-cl, which
+# does not support -mcpu=native; build the generic ARM64 baseline instead.
+if(WIN32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "ARM")
+    set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+endif()
+
 # Upstream NeuTTS 2.0.1's IcuNumber.h uses int64_t without including <cstdint>;
 # libstdc++ on Linux does not provide it through <string>. Apply the one-line fix
 # to the submodule in place so the build works without forking upstream.
@@ -83,6 +89,28 @@ endif()]=])
     endif()
 endif()
 
+# 32-bit Windows C objects use the _icudt78_dat symbol (leading underscore);
+# the upstream data.c.in only emits the unprefixed name on Windows.
+set(icu_data_c_in "${CMAKE_CURRENT_SOURCE_DIR}/neutts/runtime/cmake/icu/data.c.in")
+if(EXISTS "${icu_data_c_in}")
+    file(READ "${icu_data_c_in}" icu_data_c_in_text)
+    string(FIND "${icu_data_c_in_text}" "!defined(_WIN64)" icu_data_c_in_patched)
+    if(icu_data_c_in_patched EQUAL -1)
+        set(neutts_icu_data_old [=[#elif defined(_WIN32)
+#define SECTION ".section .rdata,\"dr\"\n"
+#define SYMBOL "icudt78_dat"]=])
+        set(neutts_icu_data_new [=[#elif defined(_WIN32)
+#define SECTION ".section .rdata,\"dr\"\n"
+#if !defined(_WIN64)
+#define SYMBOL "_icudt78_dat"
+#else
+#define SYMBOL "icudt78_dat"
+#endif]=])
+        string(REPLACE "${neutts_icu_data_old}" "${neutts_icu_data_new}" icu_data_c_in_text "${icu_data_c_in_text}")
+        file(WRITE "${icu_data_c_in}" "${icu_data_c_in_text}")
+    endif()
+endif()
+
 # ggml uses the 64-bit-only _pdep_u64 intrinsic whenever BMI2 is enabled, which
 # fails on 32-bit x86 targets where -march=native can still define __BMI2__.
 # Restrict those paths to 64-bit x86; the existing fallback code handles 32-bit.
@@ -97,6 +125,13 @@ if(EXISTS "${ggml_x86_quants}")
 endif()
 
 add_subdirectory(neutts/runtime runtime)
+
+# Windows ARM64's size_t is unsigned long long; open_jtalk's StringBuffer only
+# enables its unsigned-long-long stream operator on non-Windows platforms or
+# VS2010's x64 check, making os_ << size_t ambiguous.
+if(WIN32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "ARM")
+    target_compile_definitions(neutts_openjtalk PRIVATE HAVE_UNSIGNED_LONG_LONG_INT)
+endif()
 
 target_link_libraries(${name} neutts)
 
