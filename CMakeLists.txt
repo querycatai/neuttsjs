@@ -26,10 +26,11 @@ include(fib-addon/common.cmake)
 set(NEUTTS_CLI OFF CACHE BOOL "" FORCE)
 set(NEUTTS_TELEMETRY_DEFAULT -1 CACHE STRING "" FORCE)
 
-# clang-cl on Windows ARM64 rejects ggml's -mcpu=native feature probe.
-if(WIN32 AND BUILD_ARCH STREQUAL "arm64")
-    set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
-endif()
+# Keep release artifacts portable: upstream's GGML_NATIVE default enables
+# -march=native (or MSVC's host SIMD probe), which makes binaries depend on the
+# runner CPU and fails under clang 18 on AVX-512 runners (avx512vlbwintrin.h
+# requires evex512).  GGML_NATIVE OFF selects the AVX2/FMA/F16C baseline.
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 
 # The old LoongArch cross GCC (loong64 image) lacks the -mlsx/-mlasx flags.
 if(BUILD_ARCH STREQUAL "loong64")
