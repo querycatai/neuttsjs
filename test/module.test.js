@@ -23,7 +23,7 @@ describe('module surface', () => {
         assert.equal(typeof mod.splitText, 'function');
         assert.equal(typeof version, 'string');
         assert.ok(version.length > 0);
-        assert.equal(runtimeVersion, '2.0.1');
+        assert.equal(runtimeVersion, '2.1.0');
         assert.equal(BACKBONE_FILE, 'neutts-backbone-q8_0.gguf');
         assert.equal(DECODER_FILE, 'neutts-decoder-q8_0.gguf');
         assert.equal(ENCODER_FILE, 'neutts-voice-encoder-q8_0.gguf');
